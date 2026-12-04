@@ -1,0 +1,7 @@
+node_modules/
+android/
+*.jks
+*.keystore
+local.properties
+google-services.json
+*.apk
