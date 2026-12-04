@@ -1,40 +1,81 @@
 name: Build TTEP Android APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
+
 permissions:
   contents: read
+
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: npm install --no-audit --no-fund
-      - name: Optional native Firebase configuration
+
+      - name: Verify Android SDK
+        shell: bash
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            (
+              set +o pipefail
+              yes | "$SDKMANAGER" --licenses
+            )
+
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          fi
+
+          ls "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/build-tools"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Optional Firebase configuration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; fi
-      - run: npm run android:prepare
-      - name: Build debug APK
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          fi
+
+      - name: Prepare Android application
+        run: npm run android:prepare
+
+      - name: Build Android APK
         working-directory: android
-        run: bash ./gradlew assembleDebug --no-daemon
-      - name: Verify signature and copy artifact
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Verify and rename APK
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
+
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+
           cp "$APK" TTEP.apk
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: TTEP-APK
           path: TTEP.apk
