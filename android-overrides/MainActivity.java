@@ -46,10 +46,10 @@ public class MainActivity extends BridgeActivity {
         controller.hide(WindowInsetsCompat.Type.systemBars());
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        hideSystemBars();
-    }
+   @Override public void onResume() {
+    super.onResume();
+    hideSystemBars();
+}
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
