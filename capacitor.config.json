@@ -2,7 +2,20 @@
   "appId": "com.techtrooper.ttep",
   "appName": "TTEP",
   "webDir": "www",
-  "server": {"url": "https://ttepportal.vercel.app/", "cleartext": false, "androidScheme": "https", "errorPath": "offline.html"},
-  "android": {"allowMixedContent": false, "webContentsDebuggingEnabled": false, "backgroundColor": "#171b31"},
-  "plugins": {"PushNotifications": {"presentationOptions": ["alert", "badge", "sound"]}}
+  "server": {
+    "url": "https://ttepportal.vercel.app/",
+    "cleartext": false,
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#171b31"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": []
+    }
+  }
 }
