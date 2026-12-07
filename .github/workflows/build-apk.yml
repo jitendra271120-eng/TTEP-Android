@@ -1,3 +1,4 @@
+
 name: Build TTEP Android APK
 
 on:
@@ -10,10 +11,10 @@ permissions:
 
 jobs:
   apk:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -27,51 +28,51 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Verify Android SDK
-        shell: bash
-        run: |
-          echo "Android SDK: $ANDROID_HOME"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-
-          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            (
-              set +o pipefail
-              yes | "$SDKMANAGER" --licenses
-            )
-
-            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-          fi
-
-          ls "$ANDROID_HOME/platforms"
-          ls "$ANDROID_HOME/build-tools"
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Optional Firebase configuration
+      - name: Configure Firebase
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is missing."
+            exit 1
           fi
+
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+
+          node -e '
+            const c = require("./google-services.json");
+            if (c.project_info?.project_id !== "universal-9b6da") {
+              throw new Error("Incorrect Firebase project");
+            }
+            if (!c.client?.some(x =>
+              x.client_info?.android_client_info?.package_name ===
+              "com.techtrooper.ttep"
+            )) {
+              throw new Error("Incorrect Android package name");
+            }
+            console.log("Firebase configuration verified.");
+          '
 
       - name: Prepare Android application
         run: npm run android:prepare
 
       - name: Build Android APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+        run: bash ./gradlew assembleDebug --no-daemon
 
-      - name: Verify and rename APK
+      - name: Verify APK signature
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-
           cp "$APK" TTEP.apk
 
       - name: Upload APK
